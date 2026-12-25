@@ -1,0 +1,94 @@
+name: Build executables
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: WSL-windows
+            build_args: --onefile --windowed --uac-admin
+            package: Move-Item -Force dist/WSL.exe dist/WSL-windows.exe
+            shell: pwsh
+            output: dist/WSL-windows.exe
+          - os: ubuntu-latest
+            artifact: WSL-linux
+            build_args: --onefile
+            package: tar -czf dist/WSL-linux.tar.gz -C dist WSL
+            shell: bash
+            output: dist/WSL-linux.tar.gz
+          - os: macos-13
+            artifact: WSL-macos-x64
+            build_args: --windowed
+            package: ditto -c -k --keepParent dist/WSL.app dist/WSL-macos-x64.zip
+            shell: bash
+            output: dist/WSL-macos-x64.zip
+          - os: macos-14
+            artifact: WSL-macos-arm64
+            build_args: --windowed
+            package: ditto -c -k --keepParent dist/WSL.app dist/WSL-macos-arm64.zip
+            shell: bash
+            output: dist/WSL-macos-arm64.zip
+
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install tkinter (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-tk tk-dev
+
+      - name: Verify tkinter (Linux)
+        if: runner.os == 'Linux'
+        run: python -c "import tkinter; print('tk', tkinter.TkVersion)"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Build with PyInstaller
+        run: pyinstaller ${{ matrix.build_args }} --noconfirm --clean --name WSL --collect-all customtkinter wsl_ctk.py
+
+      - name: Package
+        run: ${{ matrix.package }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.output }}
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          generate_release_notes: true
