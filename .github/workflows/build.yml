@@ -26,13 +26,13 @@ jobs:
             package: tar -czf dist/WSL-linux.tar.gz -C dist WSL
             shell: bash
             output: dist/WSL-linux.tar.gz
-          - os: macos-13
+          - os: macos-15-intel
             artifact: WSL-macos-x64
             build_args: --windowed
             package: ditto -c -k --keepParent dist/WSL.app dist/WSL-macos-x64.zip
             shell: bash
             output: dist/WSL-macos-x64.zip
-          - os: macos-14
+          - os: macos-15
             artifact: WSL-macos-arm64
             build_args: --windowed
             package: ditto -c -k --keepParent dist/WSL.app dist/WSL-macos-arm64.zip
@@ -45,9 +45,9 @@ jobs:
         shell: ${{ matrix.shell }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
@@ -72,7 +72,7 @@ jobs:
       - name: Package
         run: ${{ matrix.package }}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: ${{ matrix.artifact }}
           path: ${{ matrix.output }}
@@ -83,12 +83,12 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           path: artifacts
           merge-multiple: true
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: artifacts/*
           generate_release_notes: true
