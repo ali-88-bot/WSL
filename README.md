@@ -62,16 +62,3 @@ Credentials persist locally in plaintext format at `%APPDATA%/WSL/wsl_data.json`
 ## License
 
 MIT License — see the LICENSE file for details.
-
-## Download
-
-Get the latest release from the [Releases page](../../releases/latest):
-
-| Platform | Download |
-|---|---|
-| Windows 10/11 | [WSL-windows.exe](../../releases/latest/download/WSL-windows.exe) |
-| Linux | [WSL-linux.tar.gz](../../releases/latest/download/WSL-linux.tar.gz) |
-| macOS (Intel) | [WSL-macos-x64.zip](../../releases/latest/download/WSL-macos-x64.zip) |
-| macOS (Apple Silicon) | [WSL-macos-arm64.zip](../../releases/latest/download/WSL-macos-arm64.zip) |
-
-> **Note:** Windows is the primary supported platform. The application relies on native Windows tools (`reg`, `tasklist`, `taskkill`, `sc`) and specific CLI binaries that are typically only available on Windows installations. Builds may not function correctly on other operating systems due to missing dependencies or incompatible system calls.
