@@ -88,7 +88,15 @@ jobs:
           path: artifacts
           merge-multiple: true
 
+      - name: Debug - list artifacts
+        run: |
+          echo "=== artifacts/ ==="
+          ls -R artifacts/
+          echo "=== find all files ==="
+          find artifacts -type f
+
       - uses: softprops/action-gh-release@v3
         with:
           files: artifacts/*
+          fail_on_unmatched_files: true
           generate_release_notes: true
