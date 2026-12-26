@@ -1,13 +1,12 @@
-name: Build and Release
+name: Build executables
 
 on:
   push:
-    tags:
-      - 'v*'                 # اجرا روی تگ‌های نسخه
-  workflow_dispatch:         # اجازه اجرای دستی (فقط برای تست)
+    tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
-  contents: write            # اجازه نوشتن برای ساخت Release
+  contents: write
 
 jobs:
   build:
@@ -16,23 +15,35 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            artifact_name: WSL-windows
+            artifact: WSL-windows
             build_args: --onefile --windowed --uac-admin
-            output_file: dist/WSL-windows.exe
+            package: Move-Item -Force dist/WSL.exe dist/WSL-windows.exe
+            shell: pwsh
+            output: dist/WSL-windows.exe
           - os: ubuntu-latest
-            artifact_name: WSL-linux
+            artifact: WSL-linux
             build_args: --onefile
-            output_file: dist/WSL-linux.tar.gz
+            package: tar -czf dist/WSL-linux.tar.gz -C dist WSL
+            shell: bash
+            output: dist/WSL-linux.tar.gz
           - os: macos-15-intel
-            artifact_name: WSL-macos-x64
+            artifact: WSL-macos-x64
             build_args: --windowed
-            output_file: dist/WSL-macos-x64.zip
+            package: ditto -c -k --keepParent dist/WSL.app dist/WSL-macos-x64.zip
+            shell: bash
+            output: dist/WSL-macos-x64.zip
           - os: macos-15
-            artifact_name: WSL-macos-arm64
+            artifact: WSL-macos-arm64
             build_args: --windowed
-            output_file: dist/WSL-macos-arm64.zip
+            package: ditto -c -k --keepParent dist/WSL.app dist/WSL-macos-arm64.zip
+            shell: bash
+            output: dist/WSL-macos-arm64.zip
 
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+
     steps:
       - uses: actions/checkout@v5
 
@@ -40,62 +51,44 @@ jobs:
         with:
           python-version: "3.12"
 
-      # نصب وابستگی‌های Tkinter فقط برای لینوکس
       - name: Install tkinter (Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y python3-tk tk-dev
 
+      - name: Verify tkinter (Linux)
+        if: runner.os == 'Linux'
+        run: python -c "import tkinter; print('tk', tkinter.TkVersion)"
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt pyinstaller
 
-      # ساخت فایل اجرایی
       - name: Build with PyInstaller
         run: pyinstaller ${{ matrix.build_args }} --noconfirm --clean --name WSL --collect-all customtkinter wsl_ctk.py
 
-      # بسته‌بندی خروجی مطابق سیستم‌عامل
-      - name: Package (Windows)
-        if: runner.os == 'Windows'
-        run: Move-Item -Force dist/WSL.exe dist/WSL-windows.exe
+      - name: Package
+        run: ${{ matrix.package }}
 
-      - name: Package (Linux)
-        if: runner.os == 'Linux'
-        run: tar -czf dist/WSL-linux.tar.gz -C dist WSL
-
-      - name: Package (macOS)
-        if: runner.os == 'macOS'
-        run: |
-          if [[ "${{ matrix.os }}" == "macos-15-intel" ]]; then
-            ditto -c -k --keepParent dist/WSL.app dist/WSL-macos-x64.zip
-          else
-            ditto -c -k --keepParent dist/WSL.app dist/WSL-macos-arm64.zip
-          fi
-
-      # آپلود فایل خروجی به عنوان artifact
-      - name: Upload artifact
-        uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v6
         with:
-          name: ${{ matrix.artifact_name }}
-          path: ${{ matrix.output_file }}
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.output }}
+          if-no-files-found: error
 
   release:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/')   # فقط روی تگ اجرا شود
+    if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
-      # دانلود تمام artifactهای ساخته‌شده
-      - name: Download all artifacts
-        uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v7
         with:
           path: artifacts
           merge-multiple: true
 
-      # آپلود فایل‌ها به Release مربوط به تگ
-      - name: Attach files to GitHub Release
-        uses: softprops/action-gh-release@v3
+      - uses: softprops/action-gh-release@v3
         with:
           files: artifacts/*
-          fail_on_unmatched_files: true   # جلوگیری از خطای خاموش
+          generate_release_notes: true
